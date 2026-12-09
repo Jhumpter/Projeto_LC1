@@ -235,6 +235,45 @@ bool calcula_resultado(No* raiz, char valoracao[], char proposicoes[][4], int qu
     return false;
 }
 
+void volta_proposicoes(char **mintermos, int n_mintermos ,char proposicoes[][4], int quantidade, char **mintermos_prop){
+    for (int i = 0; i < n_mintermos; i++){
+        for(int j = 0; j<quantidade; j++){
+            if (mintermos[i][j] == '0'){
+                strcat(mintermos_prop[i], "~");
+                strcat(mintermos_prop[i], proposicoes[j]);
+            } else if (mintermos[i][j] == '1'){
+                strcat(mintermos_prop[i], proposicoes[j]);
+            }
+        }
+    }
+}
+
+void printa_fnd(char **mintermos, int n_mintermos, int quantidade, int n_mintermos_final){
+    //printa "("
+    //para cada mintermo printa "(p & q & r)" (exemplo)
+    //entre mintermos printa " | "
+    //printa ")"
+    if (n_mintermos_final>1)
+        printf("(");
+    for (int i = 0;i<n_mintermos;i++){
+        if(mintermos[i][0] != '0'){
+            for (int j = 0; j<quantidade;j++){
+                if (j==0){
+                    printf("(");
+                }
+                if(j!=quantidade-1){
+                    printf("%c & ", mintermos[i][j]);
+                }else{
+                    printf("%c)", mintermos[i][j]);
+                }
+                
+            }
+        }
+    }
+    if (n_mintermos_final>1)
+        printf(")");
+}
+
 int main() {
     char f1[] = "(p & q)";
     char f2[] = "(~p)";
@@ -249,10 +288,12 @@ int main() {
 
     //imprimirArvore(raiz, 0);
 
-    int quantidade = 0;
+    int quantidade = 0;//qtde de proposições
 
-    char proposicoes[10][4];
+    char proposicoes[10][4];//máximo de 10 proposições de no máximo 3 caracteres
     get_proposicoes(raiz, proposicoes, &quantidade);
+
+    //printa proposições
     for (int i =0;i<quantidade;i++){
         printf("%s\n",proposicoes[i]);
     }
@@ -260,19 +301,57 @@ int main() {
     //As valorações de cada proposição está no índice do array 001 == a=F, b=F, c=V
     bool *resultados = malloc((1 << quantidade) * sizeof(bool));
 
+    //Preenchendo resultados
+    int n_mintermos = 0;
     for (int i = 0; i < (1 << quantidade); i++) {
         char* valoracao = indice_para_valoracao(i, quantidade);
-        printf("%s: ", valoracao);
         if(calcula_resultado(raiz, valoracao, proposicoes, quantidade)){
             resultados[i] = true;
-            printf("V\n");
+            n_mintermos++;
         }else{
             resultados[i] = false;
-            printf("F\n");
         }
            
     }
 
+    char **mintermos = malloc(n_mintermos * sizeof(char*));
+    for (int i = 0; i < n_mintermos; i++) {
+        mintermos[i] = malloc((quantidade + 1) * sizeof(char));
+    }
+
+    int k = 0;
+
+    for (int i = 0; i < (1 << quantidade); i++) {
+        if (resultados[i]) {
+            mintermos[k] = indice_para_valoracao(i, quantidade);
+            printf("%s ", mintermos[k]);
+            k++;
+        }
+    }
+
+    printf("\n");
+
+    char **mintermos_prop = malloc(n_mintermos * sizeof(char *));
+    for (int i = 0; i < n_mintermos; i++) {
+        mintermos_prop[i] = malloc(((quantidade * 2) + 1) * sizeof(char));
+        mintermos_prop[i][0] = '\0';
+    }
+    
+    volta_proposicoes(mintermos, n_mintermos, proposicoes, quantidade, mintermos_prop);
+
+    for (int i = 0; i < n_mintermos; i++) {
+        printf("%s ", mintermos_prop[i]);
+    }
+
+    int mintermos_simplificados;
+
+    for (int i = 0; i < n_mintermos; i++) {
+    free(mintermos[i]);
+    free(mintermos_prop[i]);
+    }
+
+    free(mintermos_prop);
+    free(mintermos);
     free(resultados);
     liberarArvore(raiz);
     return 0;
