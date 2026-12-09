@@ -16,6 +16,8 @@ typedef struct no{
     struct no* dir;
 }No;
 
+int indice = 0;
+
 Operador operador_principal(char formula[]){
     int profundidade_atual = 0;
     Operador operador;
@@ -235,56 +237,294 @@ bool calcula_resultado(No* raiz, char valoracao[], char proposicoes[][4], int qu
     return false;
 }
 
-void volta_proposicoes(char **mintermos, int n_mintermos ,char proposicoes[][4], int quantidade, char **mintermos_prop){
-    for (int i = 0; i < n_mintermos; i++){
-        for(int j = 0; j<quantidade; j++){
-            if (mintermos[i][j] == '0'){
-                strcat(mintermos_prop[i], "~");
-                strcat(mintermos_prop[i], proposicoes[j]);
-            } else if (mintermos[i][j] == '1'){
-                strcat(mintermos_prop[i], proposicoes[j]);
-            }
-        }
-    }
-}
-
-void printa_fnd(char **mintermos, int n_mintermos, int quantidade, int n_mintermos_final){
+void printa_fnd(char **mintermos, int n_mintermos, char proposicoes[][4], int quantidade){
     //printa "("
     //para cada mintermo printa "(p & q & r)" (exemplo)
     //entre mintermos printa " | "
     //printa ")"
-    if (n_mintermos_final>1)
+    if (n_mintermos == 0){
+        printf("0");
+        return;
+    }
+    if (n_mintermos>1)
         printf("(");
     for (int i = 0;i<n_mintermos;i++){
-        if(mintermos[i][0] != '0'){
-            for (int j = 0; j<quantidade;j++){
-                if (j==0){
-                    printf("(");
-                }
-                if(j!=quantidade-1){
-                    printf("%c & ", mintermos[i][j]);
-                }else{
-                    printf("%c)", mintermos[i][j]);
-                }
-                
-            }
+        printf("(");
+        for (int j = 0; j<quantidade;j++){
+            if (j!=0)
+                printf(" & ");
+            if(mintermos[i][j]=='0')
+                printf("~");
+            printf("%s", proposicoes[j]);
+        }
+        printf(")");
+        if(i!=n_mintermos-1){
+            printf(" | ");
         }
     }
-    if (n_mintermos_final>1)
+    if (n_mintermos>1)
         printf(")");
 }
 
-int main() {
-    char f1[] = "(p & q)";
-    char f2[] = "(~p)";
-    char f3[] = "(~(p & q))";
-    char f4[] = "((p | q) & (r | s))";
-    char f5[] = "((~p | q) -> (r & ~s))";
-    char f6[] = "(((p -> q) & (q -> r)) -> (p -> r))";
-    char f7[] = "((p <-> q) | (~r & s))";
-    char formula[] = "(((q2 -> p1) & r1) | ~(q2 -> r1))";
 
-    No* raiz = criarNo(f4);
+typedef struct implicante {
+    char bits[11];
+    bool usado;
+} Implicante;
+
+bool combina_implicantes(char a[], char b[], char resultado[]) {
+    int diferencas = 0;
+
+    for (int i = 0; a[i] != '\0'; i++) {
+        if (a[i] != b[i]) {
+            if (a[i] == '-' || b[i] == '-')
+                return false;
+
+            diferencas++;
+            resultado[i] = '-';
+        } else {
+            resultado[i] = a[i];
+        }
+    }
+
+    resultado[strlen(a)] = '\0';
+
+    return diferencas == 1;
+}
+
+bool mintermo_existe(Implicante array[], int quantidade, char bits[]) {
+    for (int i = 0; i < quantidade; i++) {
+        if (strcmp(array[i].bits, bits) == 0)
+            return true;
+    }
+
+    return false;
+}
+
+bool cobre_mintermo(char implicante[], char mintermo[]) {
+    for (int i = 0; implicante[i] != '\0'; i++) {
+        if (implicante[i] != '-' &&
+            implicante[i] != mintermo[i])
+            return false;
+    }
+
+    return true;
+}
+
+void simplifica_formula(
+    char **mintermos,
+    int n_mintermos,
+    char proposicoes[][4],
+    int quantidade
+) {
+    if (n_mintermos == 0) {
+        printf("0");
+        return;
+    }
+
+    Implicante atual[1024];
+    Implicante proximos[1024];
+    Implicante primos[1024];
+
+    int n_atual = n_mintermos;
+    int n_primos = 0;
+
+    for (int i = 0; i < n_atual; i++) {
+        strcpy(atual[i].bits, mintermos[i]);
+        atual[i].usado = false;
+    }
+
+    while (1) {
+        int n_proximos = 0;
+
+        for (int i = 0; i < n_atual; i++) {
+            atual[i].usado = false;
+        }
+
+        for (int i = 0; i < n_atual; i++) {
+            for (int j = i + 1; j < n_atual; j++) {
+                char resultado[11];
+
+                if (combina_implicantes(
+                    atual[i].bits,
+                    atual[j].bits,
+                    resultado
+                )) {
+                    atual[i].usado = true;
+                    atual[j].usado = true;
+
+                    if (!mintermo_existe(proximos, n_proximos, resultado)) {
+                        strcpy(proximos[n_proximos].bits, resultado);
+                        proximos[n_proximos].usado = false;
+                        n_proximos++;
+                    }
+                }
+            }
+        }
+
+        // Implicantes que não puderam ser agrupados são primos.
+        for (int i = 0; i < n_atual; i++) {
+            if (!atual[i].usado &&
+                !mintermo_existe(primos, n_primos, atual[i].bits)) {
+
+                strcpy(primos[n_primos].bits, atual[i].bits);
+                primos[n_primos].usado = false;
+                n_primos++;
+            }
+        }
+
+        if (n_proximos == 0)
+            break;
+
+        n_atual = n_proximos;
+
+        for (int i = 0; i < n_atual; i++) {
+            strcpy(atual[i].bits, proximos[i].bits);
+        }
+    }
+
+    bool cobertos[1024] = {false};
+    int selecionados = 0;
+
+    bool houve_mudanca;
+
+    do {
+        houve_mudanca = false;
+
+        for (int i = 0; i < n_mintermos; i++) {
+            if (cobertos[i])
+                continue;
+
+            int candidato = -1;
+            int contador = 0;
+
+            for (int j = 0; j < n_primos; j++) {
+                if (!primos[j].usado &&
+                    cobre_mintermo(primos[j].bits, mintermos[i])) {
+                    candidato = j;
+                    contador++;
+                }
+            }
+
+            if (contador == 1) {
+                primos[candidato].usado = true;
+                selecionados++;
+                houve_mudanca = true;
+
+                for (int k = 0; k < n_mintermos; k++) {
+                    if (cobre_mintermo(primos[candidato].bits, mintermos[k]))
+                        cobertos[k] = true;
+                }
+            }
+        }
+    } while (houve_mudanca);
+
+    while (1) {
+        int melhor = -1;
+        int maior_cobertura = 0;
+
+        for (int i = 0; i < n_primos; i++) {
+            if (primos[i].usado)
+                continue;
+
+            int cobertura = 0;
+
+            for (int j = 0; j < n_mintermos; j++) {
+                if (!cobertos[j] &&
+                    cobre_mintermo(primos[i].bits, mintermos[j])) {
+                    cobertura++;
+                }
+            }
+
+            if (cobertura > maior_cobertura) {
+                maior_cobertura = cobertura;
+                melhor = i;
+            }
+        }
+
+        if (melhor == -1)
+            break;
+
+        primos[melhor].usado = true;
+        selecionados++;
+
+        for (int i = 0; i < n_mintermos; i++) {
+            if (cobre_mintermo(primos[melhor].bits, mintermos[i]))
+                cobertos[i] = true;
+        }
+    }
+
+    // Imprime a FND simplificada.
+    if (selecionados > 1)
+        printf("(");
+
+    int impressos = 0;
+
+    for (int i = 0; i < n_primos; i++) {
+        if (!primos[i].usado)
+            continue;
+
+        if (impressos > 0)
+            printf(" | ");
+
+        printf("(");
+
+        int literais = 0;
+
+        for (int j = 0; j < quantidade; j++) {
+            if (primos[i].bits[j] == '-')
+                continue;
+
+            if (literais > 0)
+                printf(" & ");
+
+            if (primos[i].bits[j] == '0')
+                printf("~");
+
+            printf("%s", proposicoes[j]);
+
+            literais++;
+        }
+
+        if (literais == 0)
+            printf("1");
+
+        printf(")");
+
+        impressos++;
+    }
+
+    if (selecionados > 1)
+        printf(")");
+}
+
+
+int main(int argc, char* argv[]) {
+    if (argc != 2){
+        fprintf(stderr, "Uso: %s <arquivo>\n", argv[0]);
+        return 1;
+    }
+
+    FILE* arquivo = fopen(argv[1], "r");
+    if (arquivo == NULL){
+        perror(argv[1]);
+        return 1;
+    }
+
+    char formula[1024];
+    if (fgets(formula, sizeof(formula), arquivo) == NULL){
+        fprintf(stderr, "Erro: arquivo vazio ou sem fórmula.\n");
+        fclose(arquivo);
+        return 1;
+    }
+    fclose(arquivo);
+    formula[strcspn(formula, "\r\n")] = '\0';
+    if (formula[0] == '\0'){
+        fprintf(stderr, "Erro: arquivo vazio ou sem fórmula.\n");
+        return 1;
+    }
+
+    No* raiz = criarNo(formula);
 
     //imprimirArvore(raiz, 0);
 
@@ -292,11 +532,6 @@ int main() {
 
     char proposicoes[10][4];//máximo de 10 proposições de no máximo 3 caracteres
     get_proposicoes(raiz, proposicoes, &quantidade);
-
-    //printa proposições
-    for (int i =0;i<quantidade;i++){
-        printf("%s\n",proposicoes[i]);
-    }
 
     //As valorações de cada proposição está no índice do array 001 == a=F, b=F, c=V
     bool *resultados = malloc((1 << quantidade) * sizeof(bool));
@@ -315,42 +550,23 @@ int main() {
     }
 
     char **mintermos = malloc(n_mintermos * sizeof(char*));
-    for (int i = 0; i < n_mintermos; i++) {
-        mintermos[i] = malloc((quantidade + 1) * sizeof(char));
-    }
 
     int k = 0;
 
     for (int i = 0; i < (1 << quantidade); i++) {
         if (resultados[i]) {
             mintermos[k] = indice_para_valoracao(i, quantidade);
-            printf("%s ", mintermos[k]);
             k++;
         }
     }
 
-    printf("\n");
-
-    char **mintermos_prop = malloc(n_mintermos * sizeof(char *));
-    for (int i = 0; i < n_mintermos; i++) {
-        mintermos_prop[i] = malloc(((quantidade * 2) + 1) * sizeof(char));
-        mintermos_prop[i][0] = '\0';
-    }
+    simplifica_formula(mintermos, n_mintermos, proposicoes, quantidade);
     
-    volta_proposicoes(mintermos, n_mintermos, proposicoes, quantidade, mintermos_prop);
 
     for (int i = 0; i < n_mintermos; i++) {
-        printf("%s ", mintermos_prop[i]);
+        free(mintermos[i]);
     }
 
-    int mintermos_simplificados;
-
-    for (int i = 0; i < n_mintermos; i++) {
-    free(mintermos[i]);
-    free(mintermos_prop[i]);
-    }
-
-    free(mintermos_prop);
     free(mintermos);
     free(resultados);
     liberarArvore(raiz);
