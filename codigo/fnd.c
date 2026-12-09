@@ -2,7 +2,6 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
-
 typedef struct operador{
     char tipo;
     int posicao;
@@ -14,6 +13,8 @@ typedef struct no{
     struct no* esq;
     struct no* dir;
 }No;
+
+int indice = 0;
 
 Operador operador_principal(char formula[]){
     int profundidade_atual = 0;
@@ -159,6 +160,29 @@ void imprimirArvore(No* raiz, int nivel) {
     imprimirArvore(raiz->dir, nivel + 1);
 }
 
+bool proposicao_repetida(char proposicao[], char proposicoes[][4], int quantidade){
+    for (int i = 0;i<quantidade;i++){
+        if (!strcmp(proposicao, proposicoes[i]))
+            return true;
+    }
+    return false;
+}
+
+void get_proposicoes(No*raiz, char proposicoes[][4], int *quantidade){
+    if (raiz == NULL)
+        return;
+    if (raiz->esq == NULL && raiz->dir == NULL){
+        if (!proposicao_repetida(raiz->conteudo, proposicoes, *quantidade)){
+            strcpy(proposicoes[*quantidade], raiz->conteudo);
+            (*quantidade)++;
+        }
+            
+        
+    }
+    get_proposicoes(raiz->esq, proposicoes, quantidade);
+    get_proposicoes(raiz->dir, proposicoes, quantidade);
+}
+
 int main() {
     char f1[] = "(p & q)";
     char f2[] = "(~p)";
@@ -169,17 +193,22 @@ int main() {
     char f7[] = "((p <-> q) | (~r & s))";
     char formula[] = "(((q2 -> p1) & r1) | ~(q2 -> r1))";
 
-    No* raiz = criarNo(f5);
+    No* raiz = criarNo(f6);
 
-    imprimirArvore(raiz, 0);
+    //imprimirArvore(raiz, 0);
+
+    int quantidade = 0;
+
+    char proposicoes[10][4];
+    get_proposicoes(raiz, proposicoes, &quantidade);
+    for (int i =0;i<quantidade;i++){
+        printf("%s\n",proposicoes[i]);
+    }
 
     liberarArvore(raiz);
-
     return 0;
 }
 
-//Verifica se é nó folha
-//Chega no operador principal
-//Cria no de árvore
-//Separa a parte da esquerda e da direita
-//Cria as subárvores
+//Identificar as proposições
+//Gerar todas as combinações de valorações
+//Armazenar os resultados em uma array com 1 nos índices correspondentes
