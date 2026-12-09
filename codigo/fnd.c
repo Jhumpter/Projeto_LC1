@@ -2,6 +2,8 @@
 #include <stdbool.h>
 #include <string.h>
 #include <stdlib.h>
+#include <math.h>
+
 typedef struct operador{
     char tipo;
     int posicao;
@@ -13,8 +15,6 @@ typedef struct no{
     struct no* esq;
     struct no* dir;
 }No;
-
-int indice = 0;
 
 Operador operador_principal(char formula[]){
     int profundidade_atual = 0;
@@ -183,6 +183,58 @@ void get_proposicoes(No*raiz, char proposicoes[][4], int *quantidade){
     get_proposicoes(raiz->dir, proposicoes, quantidade);
 }
 
+char* indice_para_valoracao(int numero, int quantidade) {
+    char* val = malloc((quantidade + 1) * sizeof(char));
+    if (val == NULL)
+        return NULL;
+    for (int i = quantidade - 1; i >= 0; i--) {
+        val[i] = (numero & 1) ? '1' : '0';
+        numero >>= 1;
+    }
+    val[quantidade] = '\0';
+
+    return val;
+}
+
+bool calcula_resultado(No* raiz, char valoracao[], char proposicoes[][4], int quantidade) {
+    if (raiz == NULL)
+        return false;
+
+    // Propsição
+    if (raiz->esq == NULL && raiz->dir == NULL) {
+        for (int i = 0; i < quantidade; i++) {
+            if (strcmp(raiz->conteudo, proposicoes[i]) == 0)
+                return valoracao[i] == '1';
+        }
+        return false;
+    }
+
+    // Negação
+    if (strcmp(raiz->conteudo, "~") == 0) {
+        return !calcula_resultado(raiz->dir, valoracao, proposicoes, quantidade);
+    }
+
+    // Avaliação dos operandos
+    bool esq = calcula_resultado(raiz->esq, valoracao, proposicoes, quantidade);
+
+    bool dir = calcula_resultado(raiz->dir, valoracao, proposicoes, quantidade);
+
+    // Aplicação dos operadores
+    if (strcmp(raiz->conteudo, "&") == 0)
+        return esq && dir;
+
+    if (strcmp(raiz->conteudo, "|") == 0)
+        return esq || dir;
+
+    if (strcmp(raiz->conteudo, "->") == 0)
+        return !esq || dir;
+
+    if (strcmp(raiz->conteudo, "<->") == 0)
+        return esq == dir;
+
+    return false;
+}
+
 int main() {
     char f1[] = "(p & q)";
     char f2[] = "(~p)";
@@ -193,7 +245,7 @@ int main() {
     char f7[] = "((p <-> q) | (~r & s))";
     char formula[] = "(((q2 -> p1) & r1) | ~(q2 -> r1))";
 
-    No* raiz = criarNo(f6);
+    No* raiz = criarNo(f4);
 
     //imprimirArvore(raiz, 0);
 
@@ -205,10 +257,23 @@ int main() {
         printf("%s\n",proposicoes[i]);
     }
 
+    //As valorações de cada proposição está no índice do array 001 == a=F, b=F, c=V
+    bool *resultados = malloc((1 << quantidade) * sizeof(bool));
+
+    for (int i = 0; i < (1 << quantidade); i++) {
+        char* valoracao = indice_para_valoracao(i, quantidade);
+        printf("%s: ", valoracao);
+        if(calcula_resultado(raiz, valoracao, proposicoes, quantidade)){
+            resultados[i] = true;
+            printf("V\n");
+        }else{
+            resultados[i] = false;
+            printf("F\n");
+        }
+           
+    }
+
+    free(resultados);
     liberarArvore(raiz);
     return 0;
 }
-
-//Identificar as proposições
-//Gerar todas as combinações de valorações
-//Armazenar os resultados em uma array com 1 nos índices correspondentes
